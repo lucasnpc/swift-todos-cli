@@ -22,14 +22,14 @@ final class TodoTests: XCTestCase {
     }
 }
 
-// MARK: - TodoManager Tests
-final class TodoManagerTests: XCTestCase {
+// MARK: - TodosManager Tests
+final class TodosManagerTests: XCTestCase {
 
     func testAddTodo() {
         let cache = InMemoryCache()
-        let manager = TodoManager(cache: cache)
+        let manager = TodosManager(cache: cache)
 
-        manager.addTodo(with: "New Todo")
+        manager.add("New Todo")
 
         let todos = cache.load()
         XCTAssertEqual(todos?.count, 1)
@@ -39,26 +39,26 @@ final class TodoManagerTests: XCTestCase {
 
     func testToggleCompletion() {
         let cache = InMemoryCache()
-        let manager = TodoManager(cache: cache)
+        let manager = TodosManager(cache: cache)
 
-        manager.addTodo(with: "Todo to Toggle")
-        manager.toggleCompletion(forTodoAtIndex: 0)
+        manager.add("Todo to Toggle")
+        manager.toggleCompletion(at: 0)
 
         let todos = cache.load()
         XCTAssertTrue(todos?.first?.isCompleted ?? false)
 
-        manager.toggleCompletion(forTodoAtIndex: 0)
+        manager.toggleCompletion(at: 0)
         let todosAfterSecondToggle = cache.load()
         XCTAssertFalse(todosAfterSecondToggle?.first?.isCompleted ?? true)
     }
 
     func testDeleteTodo() {
         let cache = InMemoryCache()
-        let manager = TodoManager(cache: cache)
+        let manager = TodosManager(cache: cache)
 
-        manager.addTodo(with: "Todo 1")
-        manager.addTodo(with: "Todo 2")
-        manager.deleteTodo(atIndex: 0)
+        manager.add("Todo 1")
+        manager.add("Todo 2")
+        manager.delete(at: 0)
 
         let todos = cache.load()
         XCTAssertEqual(todos?.count, 1)
@@ -76,7 +76,9 @@ final class InMemoryCacheTests: XCTestCase {
             Todo(title: "Todo 2")
         ]
 
-        cache.save(todos: todos)
+        let result = cache.save(todos: todos)
+        XCTAssertTrue(result)
+
         let loadedTodos = cache.load()
 
         XCTAssertEqual(loadedTodos?.count, 2)
@@ -85,8 +87,8 @@ final class InMemoryCacheTests: XCTestCase {
     }
 }
 
-// MARK: - JSONFileManagerCache Tests
-final class JSONFileManagerCacheTests: XCTestCase {
+// MARK: - FileSystemCache Tests
+final class FileSystemCacheTests: XCTestCase {
 
     var fileURL: URL!
 
@@ -105,13 +107,15 @@ final class JSONFileManagerCacheTests: XCTestCase {
     }
 
     func testSaveAndLoad() {
-        let cache = JSONFileManagerCache()
+        let cache = FileSystemCache()
         let todos = [
             Todo(title: "Persistent Todo 1"),
             Todo(title: "Persistent Todo 2", isCompleted: true)
         ]
 
-        cache.save(todos: todos)
+        let result = cache.save(todos: todos)
+        XCTAssertTrue(result)
+
         let loadedTodos = cache.load()
 
         XCTAssertEqual(loadedTodos?.count, 2)

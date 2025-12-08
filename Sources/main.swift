@@ -20,17 +20,17 @@ struct Todo: Codable, CustomStringConvertible {
 }
 
 // Create the `Cache` protocol that defines the following method signatures:
-//  `func save(todos: [Todo])`: Persists the given todos.
+//  `func save(todos: [Todo]) -> Bool`: Persists the given todos.
 //  `func load() -> [Todo]?`: Retrieves and returns the saved todos, or nil if none exist.
 protocol Cache {
-    func save(todos: [Todo])
+    func save(todos: [Todo]) -> Bool
     func load() -> [Todo]?
 }
 
 // `FileSystemCache`: This implementation should utilize the file system
 // to persist and retrieve the list of todos.
 // Utilize Swift's `FileManager` to handle file operations.
-final class JSONFileManagerCache: Cache {
+final class FileSystemCache: Cache {
     private let fileURL: URL
 
     init() {
@@ -39,14 +39,16 @@ final class JSONFileManagerCache: Cache {
         self.fileURL = documentsPath.appendingPathComponent("todos.json")
     }
 
-    func save(todos: [Todo]) {
+    func save(todos: [Todo]) -> Bool {
         do {
             let encoder = JSONEncoder()
             encoder.outputFormatting = .prettyPrinted
             let data = try encoder.encode(todos)
             try data.write(to: fileURL)
+            return true
         } catch {
             print("\u{2757} Error saving todos: \(error.localizedDescription)")
+            return false
         }
     }
 
@@ -73,8 +75,9 @@ final class JSONFileManagerCache: Cache {
 final class InMemoryCache: Cache {
     private var storage: [Todo] = []
 
-    func save(todos: [Todo]) {
+    func save(todos: [Todo]) -> Bool {
         storage = todos
+        return true
     }
 
     func load() -> [Todo]? {
@@ -84,11 +87,11 @@ final class InMemoryCache: Cache {
 
 // The `TodosManager` class should have:
 // * A function `func listTodos()` to display all todos.
-// * A function named `func addTodo(with title: String)` to insert a new todo.
-// * A function named `func toggleCompletion(forTodoAtIndex index: Int)`
+// * A function named `func add(_ title: String)` to insert a new todo.
+// * A function named `func toggleCompletion(at index: Int)`
 //   to alter the completion status of a specific todo using its index.
-// * A function named `func deleteTodo(atIndex index: Int)` to remove a todo using its index.
-final class TodoManager {
+// * A function named `func delete(at index: Int)` to remove a todo using its index.
+final class TodosManager {
     private var todos: [Todo] = []
     private let cache: Cache
 
@@ -113,33 +116,33 @@ final class TodoManager {
         print("")
     }
 
-    func addTodo(with title: String) {
+    func add(_ title: String) {
         let newTodo = Todo(title: title)
         todos.append(newTodo)
-        cache.save(todos: todos)
+        _ = cache.save(todos: todos)
         print("\n\u{1F4CC} Todo added!\n")
     }
 
-    func toggleCompletion(forTodoAtIndex index: Int) {
+    func toggleCompletion(at index: Int) {
         guard index >= 0 && index < todos.count else {
             print("\u{2757} Invalid index!\n")
             return
         }
 
         todos[index].isCompleted.toggle()
-        cache.save(todos: todos)
+        _ = cache.save(todos: todos)
 
         print("\n\u{1F504} Todo completion status toggled!\n")
     }
 
-    func deleteTodo(atIndex index: Int) {
+    func delete(at index: Int) {
         guard index >= 0 && index < todos.count else {
             print("\u{2757} Invalid index!\n")
             return
         }
 
         todos.remove(at: index)
-        cache.save(todos: todos)
+        _ = cache.save(todos: todos)
         print("\n\u{1F5D1}\u{FE0F} Todo deleted!\n")
     }
 }
@@ -151,7 +154,7 @@ final class TodoManager {
 //    such as `add`, `list`, `toggle`, `delete`, and `exit`.
 //  * The enum should be nested inside the definition of the `App` class
 final class App {
-    private let todoManager: TodoManager
+    private let todosManager: TodosManager
 
     enum Command {
         case add
@@ -179,7 +182,7 @@ final class App {
     }
 
     init(cache: Cache) {
-        self.todoManager = TodoManager(cache: cache)
+        self.todosManager = TodosManager(cache: cache)
     }
 
     func run() {
@@ -204,7 +207,7 @@ final class App {
             case .add:
                 handleAdd()
             case .list:
-                todoManager.listTodos()
+                todosManager.listTodos()
             case .toggle:
                 handleToggle()
             case .delete:
@@ -226,11 +229,11 @@ final class App {
             print("\u{2757} Title cannot be empty!\n")
             return
         }
-        todoManager.addTodo(with: title)
+        todosManager.add(title)
     }
 
     private func handleToggle() {
-        todoManager.listTodos()
+        todosManager.listTodos()
         print("Enter the number of the todo to toggle: ", terminator: "")
 
         guard let input = readLine(),
@@ -239,11 +242,11 @@ final class App {
             return
         }
 
-        todoManager.toggleCompletion(forTodoAtIndex: number - 1)
+        todosManager.toggleCompletion(at: number - 1)
     }
 
     private func handleDelete() {
-        todoManager.listTodos()
+        todosManager.listTodos()
         print("Enter the number of the todo to delete: ", terminator: "")
 
         guard let input = readLine(),
@@ -252,7 +255,7 @@ final class App {
             return
         }
 
-        todoManager.deleteTodo(atIndex: number - 1)
+        todosManager.delete(at: number - 1)
     }
 }
 
@@ -261,7 +264,7 @@ final class App {
 @main
 struct Main {
     static func main() {
-        let cache = JSONFileManagerCache()
+        let cache = FileSystemCache()
         let app = App(cache: cache)
         app.run()
     }
